@@ -25,7 +25,9 @@
 #include <xdialog.h>
 #include "error.h"
 #include <mint/cookie.h>
+#ifndef TERADESK_PTOS
 #include <mint/falcon.h>
+#endif
 
 #include "xfilesys.h"
 #include "resource.h"
@@ -57,7 +59,9 @@ static short bltstat = 0;				/* presence of blitter        */
 static short falmode = 0;				/* falcon video mode          */
 static short fmtype;					/* falcon monitor type: 0=STmon 1=STcol 2=VGA 3=TV */
 static short currez;					/* current res: 0=ST-low 1=ST-med 2=ST-Hi 4=TT-low 6=TT-hi 7=TT-med */
+#ifndef TERADESK_PTOS
 static long vdo;						/* id. of video hardware- shifter type- see below */
+#endif
 static bool st_ste = FALSE;				/* ST or STe */
 static bool fal_mil = FALSE;			/* Falcon or Milan */
 
@@ -145,6 +149,9 @@ void get_set_video(_WORD set)
 
 		xd_screensize();
 
+#ifdef TERADESK_PTOS
+		vdohi = OTH_VIDEO;
+#else
 		/* Which is the current standard resolution ? */
 
 		currez = Getrez();
@@ -256,8 +263,10 @@ void get_set_video(_WORD set)
 			else
 				options.vprefs &= ~VO_BLITTER;
 		}
+#endif /* !TERADESK_PTOS */
 	} else								/* set data (set=1 or set=2) */
 	{
+#ifndef TERADESK_PTOS
 		if (st_ste)
 		{
 			/* Set blitter, if present */
@@ -322,6 +331,7 @@ void get_set_video(_WORD set)
 		}
 
 
+#endif /* !TERADESK_PTOS */
 		/* fal_mil ? */
 		/* 
 		 * Exit with "OK" from the Video options dialog will always cause
@@ -354,7 +364,7 @@ void get_set_video(_WORD set)
 		} else							/* Set > 1 */
 		{
 			/* Change resolution */
-			_WORD ignor;
+			_WORD ignor = 0;
 			_WORD wisgr, wiscr;
 
 			if (fal_mil)
@@ -541,7 +551,9 @@ short voptions(void)
 	default:
 		/* For the time being, just enable all */
 
+#ifndef TERADESK_PTOS
 		vd_enable_rez(VTTHIGH);
+#endif
 		break;
 	}
 
@@ -564,13 +576,20 @@ short voptions(void)
 			npmin = 1;
 			npmax = 16;
 			ap = empty;
-			ncc = 0x00000001L << np;
 			npp = np;
 
-			if (ncc > 1024)
+			if (np >= 24)
 			{
-				ncc /= 1024;
-				ap = "K";
+				ncc = 16;
+				ap = "M";
+			} else
+			{
+				ncc = 1L << np;
+				if (ncc > 1024)
+				{
+					ncc /= 1024;
+					ap = "K";
+				}
 			}
 
 			ltoa(ncc, s, 10);

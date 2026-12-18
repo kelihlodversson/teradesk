@@ -43,6 +43,9 @@
 #include "dir.h"
 
 
+bool fargv = FALSE;
+
+#ifndef TERADESK_PTOS
 typedef struct
 {
 	LNAME name;
@@ -55,8 +58,6 @@ typedef struct
 static _WORD _CDECL (*old_critic) (_WORD error);
 
 static PRG_INFO pinfo;
-
-bool fargv = FALSE;
 
 
 /* 
@@ -88,6 +89,8 @@ static void set_title(const char *title)
 }
 
 
+#endif /* !TERADESK_PTOS */
+
 /*
  * Trick to restore the mouse after some programs, which hide it. 
  * Does not work always.
@@ -100,6 +103,7 @@ void clean_up(void)
 }
 
 
+#ifndef TERADESK_PTOS
 static _WORD _CDECL new_critic(_WORD error /*,_WORD drive */ )
 {
 	return error;
@@ -421,6 +425,97 @@ static _WORD exec_com(const char *name, COMMAND *cml, char *envp, _WORD appl_typ
 	return error;
 }
 
+#else
+
+/* Turn TOS's NUL-separated environment and ARGV lists into ptOS vectors. */
+static char **launch_vector(char *strings, size_t length)
+{
+	char **vector;
+	size_t count = 0;
+	size_t offset;
+
+	for (offset = 0; offset < length; offset += strlen(strings + offset) + 1)
+		count++;
+
+	vector = malloc_chk((count + 1) * sizeof(*vector));
+	if (!vector)
+		return NULL;
+
+	count = 0;
+	for (offset = 0; offset < length; offset += strlen(strings + offset) + 1)
+		vector[count++] = strings + offset;
+	vector[count] = NULL;
+	return vector;
+}
+
+static void launch_native(const char *fname, const char *cmdl, const char *path,
+			  ApplType type, bool use_argv, const char *localenv)
+{
+	SHELW request = { 0 };
+	_WORD mode = SW_DEFDIR | (type == PACC ? SWM_LAUNCHACC : SWM_LAUNCHNOW);
+	_WORD graphical = (type == PGEM || type == PGTP) ? GEMAPP : TOSAPP;
+	_WORD execution = type == PACC ? CL_NORMAL : SHW_IMMED;
+	_WORD result;
+	char *directory = fn_get_path(path ? path : fname);
+	char *env = NULL;
+	size_t env_size = 0;
+
+	if (!directory)
+		return;
+
+	request.newcmd = (char *) fname;
+	request.defdir = directory;
+
+	if (localenv)
+	{
+		size_t local_size;
+		char *local = make_argv_env(NULL, localenv, &local_size);
+
+		if (!local)
+			goto done;
+		env = new_env(local, local_size - 1, 1, &env_size);
+		free(local);
+		if (!env)
+			goto done;
+	}
+
+	if (use_argv)
+	{
+		static const size_t prefix_size = sizeof("ARGV=");
+		size_t args_size;
+		char *args = make_argv_env(fname, cmdl + 1, &args_size);
+		char **args_vector = NULL;
+		char **env_vector = NULL;
+
+		if (args)
+			args_vector = launch_vector(args + prefix_size, args_size - prefix_size - 1);
+		if (env)
+			env_vector = launch_vector(env, env_size - 1);
+		result = args_vector && (!env || env_vector)
+			? shel_writeve(mode, graphical, execution, &request, args_vector, env_vector)
+			: 0;
+		free(env_vector);
+		free(args_vector);
+		free(args);
+	} else
+	{
+		if (env)
+		{
+			mode |= SW_ENVIRON;
+			request.env = env;
+		}
+		result = shel_write(mode, graphical, execution, &request, cmdl);
+	}
+
+	if (result <= 0)
+		alert_iprint(MFAILPRG);
+
+done:
+	free(env);
+	free(directory);
+}
+#endif /* TERADESK_PTOS */
+
 
 /*
  * Start a program. 
@@ -446,6 +541,15 @@ void start_prg(const char *fname,		/* path+filename of program */
 			   _WORD kstate				/* state of SHIFT, CONTROL and ALTERNATE keys */
 	)
 {
+#ifdef TERADESK_PTOS
+	(void) single;
+	(void) limmem;
+
+	if ((back || (kstate & K_CTRL)) && (prg == PGEM || prg == PGTP))
+		alert_iprint(MGEMBACK);
+	else
+		launch_native(fname, cmdl, path, prg, argv, localenv);
+#else
 	_WORD error = 0;
 	_WORD appl_type;					/* 0 (TOS) or 1 (GEM) */
 
@@ -769,4 +873,5 @@ void start_prg(const char *fname,		/* path+filename of program */
 
 	free(tmpenv);
 	free(buildenv);
+#endif /* TERADESK_PTOS */
 }

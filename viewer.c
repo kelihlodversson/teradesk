@@ -706,7 +706,7 @@ static _WORD read_txtfile(const char *name,	/* name of file to read */
 						  char ***lines	/* pointer to array of pointers to beginnings of text lines */
 	)
 {
-	_WORD handle;						/* file handle */
+	XFD handle;						/* file handle */
 	_WORD error;						/* error code  */
 	long read;							/* number of bytes read from the file */
 	XATTR attr;							/* file attributes */

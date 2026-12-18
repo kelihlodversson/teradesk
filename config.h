@@ -65,12 +65,12 @@ typedef enum
 
 
 #ifdef __GNUC__
-#define __build_bug(e) (__extension__ sizeof(struct { int:-!!(e); }))
+#define CFG_BUILD_BUG(e) (__extension__ sizeof(struct { int:-!!(e); }))
 /* &a[0] degrades to a pointer: a different type from an array */
-#define __must_be_array(a) + __build_bug(__builtin_types_compatible_p(typeof(a), typeof(&a[0])))
+#define CFG_MUST_BE_ARRAY(a) + CFG_BUILD_BUG(__builtin_types_compatible_p(typeof(a), typeof(&a[0])))
 #else
-#define __build_bug(e)
-#define __must_be_array(a)
+#define CFG_BUILD_BUG(e)
+#define CFG_MUST_BE_ARRAY(a)
 #endif
 
 
@@ -90,8 +90,8 @@ typedef enum
 #define CFG_X(s,v)     { CFG_X,     s,    { &v VERIFY_TYPE(v, _UWORD) } }
 #define CFG_XI(s,v)    { CFG_X | CFG_INHIB,     s,    { &v VERIFY_TYPE(v, _UWORD) } }
 #define CFG_L(s,v)     { CFG_L,     s,    { &v VERIFY_TYPE(v, long) } }
-#define CFG_S(s,v)     { CFG_S,     s,    { v VERIFY_TYPE(&v, char *) __must_be_array(v) } }
-#define CFG_SI(s,v)    { CFG_S | CFG_INHIB,     s,    { v VERIFY_TYPE(&v, char *) __must_be_array(v) } }
+#define CFG_S(s,v)     { CFG_S,     s,    { v VERIFY_TYPE(&v, char *) CFG_MUST_BE_ARRAY(v) } }
+#define CFG_SI(s,v)    { CFG_S | CFG_INHIB,     s,    { v VERIFY_TYPE(&v, char *) CFG_MUST_BE_ARRAY(v) } }
 #define CFG_NEST(s,f)  { CFG_NEST,  s,    { f } }
 #define CFG_LAST()     { CFG_LAST,  NULL, { 0 } }
 

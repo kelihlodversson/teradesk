@@ -3906,7 +3906,7 @@ static bool itm_drop(WINDOW *w,			/* source window */
 	char *path;							/* full name of the dragged item */
 
 	_WORD *item;						/* (pointer to) index of a selected item */
-	_WORD fd;							/* pipe handle */
+	XFD fd;							/* pipe handle */
 	_WORD i;							/* item counter */
 	_WORD apid = -1;					/* destination app id */
 	_WORD hdl;							/* destination window handle */
@@ -3954,7 +3954,7 @@ static bool itm_drop(WINDOW *w,			/* source window */
 
 		fd = ddcreate(apid, ap_id, hdl, x, y, kstate, ddsexts);
 
-		if (fd > 0)
+		if (fd >= 0)
 		{
 			_WORD reply;
 

@@ -1543,6 +1543,11 @@ static _WORD _hndlmessage(_WORD *message, bool allow_exit)
 
 	if ((message[0] >= AV_PROTOKOLL && message[0] < VA_HIGH) || (message[0] >= FONT_CHANGED && message[0] <= FONT_ACK))
 	{
+#ifdef TERADESK_PTOS
+		/* A legacy AV/FONT message can contain pointers into the sender. */
+		if (message[1] != ap_id)
+			return 0;
+#endif
 		handle_av_protocol(message);
 	} else
 	{
@@ -1740,6 +1745,7 @@ bool wait_to_quit(void)
  * In multittasking environments, proper shutdown is used.
  */
 
+#ifndef TERADESK_PTOS
 static void loopcpu(void)
 {
 	for (;;)
@@ -1762,6 +1768,7 @@ static long lobo(void)
 	loopcpu();
 	return 0;
 }
+#endif
 
 
 /* 
@@ -1816,7 +1823,12 @@ int main(void)
 	 * OK for Mint, Magic, Geneva  and N.AES.
 	 */
 
+	/* pTOS exposes the MiNT filesystem and process APIs without a MiNT cookie. */
+#ifdef TERADESK_PTOS
+	mint = TRUE;
+#else
 	mint = find_cookie(C_MiNT, NULL);
+#endif
 	geneva = find_cookie(C_Gnva, NULL);
 	naes = find_cookie(C_nAES, NULL);
 	magx = find_cookie(C_MagX, NULL);
@@ -1978,8 +1990,8 @@ int main(void)
 								menu_bar(menu, 0);	/* remove menu bar       */
 							}
 
-							free_icons();
 							regen_desktop(NULL);
+							free_icons();
 
 							/* This is a cosmetic clearing of the screen at the end */
 
@@ -2088,7 +2100,9 @@ int main(void)
 
 		if (!shutting && !chrez)
 		{
+#ifndef TERADESK_PTOS
 			long (*rv) (void);	/* reset vector */
+#endif
 
 #if _MINT_
 			(void) Syield();
@@ -2098,12 +2112,15 @@ int main(void)
 			/* shutopt: 0 = halt/poweroff,  1 = reset,  2 = coldreset */
 
 			Shutdown((long) shutopt);
+#ifndef TERADESK_PTOS
 			/*
 			 * If we get here, Shutdown did not happen. Try NatFeats instead
 			 */
 			if (shutopt == 0)
 				nf_shutdown(0);
 #endif
+#endif
+#ifndef TERADESK_PTOS
 			/* 
 			 * If execution of the program comes to this point, it means
 			 * that Shutdown() was not known of on the system, or that it
@@ -2143,6 +2160,7 @@ int main(void)
 			 * Stopping is currently simulated by an endless loop
 			 */
 			Supexec(rv);
+#endif /* !TERADESK_PTOS */
 		}
 	}
 

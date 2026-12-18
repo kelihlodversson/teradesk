@@ -23,7 +23,6 @@
 
 #include <library.h>
 #include <xdialog.h>
-#include <mintbind.h>
 
 #include "resource.h"
 #include "desk.h"

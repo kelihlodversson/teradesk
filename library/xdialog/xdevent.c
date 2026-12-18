@@ -24,6 +24,9 @@
 #include <library.h>
 #include "xdialog.h"
 #include "vaproto.h"
+#ifdef TERADESK_PTOS
+#include <cuisbind.h>
+#endif
 
 
 _WORD xe_mbshift;
@@ -72,7 +75,12 @@ _WORD xe_keycode(_WORD scancode, _WORD kstate)
 
 		if ((keycode = scancode & 0xFF) == 0)
 		{
-#ifdef __PUREC__
+#if defined(TERADESK_PTOS)
+			/* Query the active keyboard map without a pointer into kernel memory. */
+			long result = cuis_native_call(CUIS_KEYMAP_LOOKUP, scan, 0, 0, 0, 0, 0);
+			if (result >= 0)
+				keycode = touppc((_WORD) result);
+#elif defined(__PUREC__)
 			keycode = touppc(((unsigned char) (Keytbl((void *) -1, (void *) -1, (void *) -1)->unshift[scan])));
 #else
 			keycode =

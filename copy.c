@@ -812,8 +812,8 @@ static _WORD filecopy(const char *sname,	/* source name */
 	long size;
 	long mbsize;
 	void *buffer;
-	_WORD fh1;
-	_WORD fh2 = -1;
+	XFD fh1;
+	XFD fh2 = -1;
 	_WORD error = 0;
 
 	/*
@@ -1593,13 +1593,16 @@ _WORD touch_file(const char *fullname,	/* name of the object (i.e. file) */
 				/*
 				 * Date/time can be set for files only.
 				 * Note: this may set the 'archive' attribute
-				 * which must then be fixed. 'error' is a
-				 * positive filehandle here
+				 * which must then be fixed.
 				 */
-				if ((error = x_open(fullname, 0)) >= 0)
+				XFD handle = x_open(fullname, 0);
+
+				if (handle < 0)
+					error = (_WORD) handle;
+				else
 				{
-					x_datime(time, error, 1);
-					x_close(error);
+					x_datime(time, handle, 1);
+					x_close(handle);
 				}
 			}
 		}

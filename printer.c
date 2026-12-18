@@ -164,7 +164,7 @@ static _WORD print_file(WINDOW *w,		/* ponter to window in which the item has be
 	long l;								/* index in buffer[] */
 	char *buffer;						/* file is read into this */
 	char *name;
-	_WORD handle;
+	XFD handle;
 	_WORD i;
 	_WORD error = 0;
 	_WORD ll = 0;	/* line length counter */
