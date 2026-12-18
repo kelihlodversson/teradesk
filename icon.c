@@ -108,6 +108,9 @@ INAME iname;
 
 static OBJECT **svicntree;
 static void *svicnrshdr;
+#ifdef TERADESK_PTOS
+static _UWORD svicnrssize;
+#endif
 static ICON *desk_icons;				/* An array of desktop ICONs */
 
 static XUSERBLK dxub;
@@ -2704,6 +2707,45 @@ static _WORD aes_supports_coloricons(void)
 
 bool load_icons(void)
 {
+#ifdef TERADESK_PTOS
+	OBJECT **tree = _AESrscfile;
+	void *image = _AESrscmem;
+	_UWORD length = _AESrsclen;
+	OBJECT *icon_tree;
+	bool ok;
+
+	/* Native libaes can decode both Atari resource formats. */
+	colour_icons = rsrc_load("cicons.rsc");
+	if (colour_icons && !aes_supports_coloricons())
+	{
+		rsrc_free();
+		colour_icons = FALSE;
+	}
+	if (colour_icons || rsrc_load("icons.rsc"))
+	{
+		ok = rsrc_gaddr(R_TREE, 0, &icon_tree) && icon_tree[0].ob_head == 1;
+		if (ok)
+		{
+			svicntree = _AESrscfile;
+			svicnrshdr = _AESrscmem;
+			svicnrssize = _AESrsclen;
+			icons = icon_tree + 1;
+			n_icons = icon_tree[0].ob_tail;
+		} else
+		{
+			rsrc_free();
+		}
+	} else
+	{
+		ok = FALSE;
+	}
+	_AESrscfile = tree;
+	_AESrscmem = image;
+	_AESrsclen = length;
+	if (!ok)
+		alert_abort(MICNFRD);
+	return ok;
+#else
 	OBJECT **svtree = _AESrscfile;
 	void *svrshdr = _AESrscmem;
 	bool ok = TRUE;
@@ -2763,6 +2805,7 @@ bool load_icons(void)
 	_AESrscmem = svrshdr;
 
 	return ok;
+#endif
 }
 
 
@@ -2776,7 +2819,16 @@ void free_icons(void)
 		_AESrscfile = svicntree;
 		_AESrscmem = svicnrshdr;
 
+
+#ifdef TERADESK_PTOS
+		_UWORD length = _AESrsclen;
+
+		_AESrsclen = svicnrssize;
+		rsrc_free();
+		_AESrsclen = length;
+#else
 		xrsrc_free();
+#endif
 
 		_AESrscfile = svtree;
 		_AESrscmem = svrshdr;

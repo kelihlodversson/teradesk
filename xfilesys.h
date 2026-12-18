@@ -140,9 +140,16 @@ typedef struct
 #endif
 } XDIR;
 
+/* Native GEMDOS uses 32-bit file descriptors. */
+#ifdef TERADESK_PTOS
+typedef long XFD;
+#else
+typedef _WORD XFD;
+#endif
+
 typedef struct
 {
-	_WORD handle;
+	XFD handle;
 	_WORD mode;
 	_WORD bufsize;
 	_WORD read;
@@ -188,13 +195,13 @@ _WORD x_putlabel(_WORD drive, char *label);
 _WORD x_rename(const char *oldn, const char *newn);
 _WORD x_unlink(const char *file);
 _WORD x_fattrib(const char *file, XATTR *attr);
-_WORD x_datime(_DOSTIME *time, _WORD handle, _WORD wflag);
-_WORD x_open(const char *file, _WORD mode);
-_WORD x_create(const char *file, XATTR *attr);
-_WORD x_close(_WORD handle);
-long x_read(_WORD handle, long count, char *buf);
-long x_write(_WORD handle, long count, char *buf);
-long x_seek(long offset, _WORD handle, _WORD seekmode);
+_WORD x_datime(_DOSTIME *time, XFD handle, _WORD wflag);
+XFD x_open(const char *file, _WORD mode);
+XFD x_create(const char *file, XATTR *attr);
+_WORD x_close(XFD handle);
+long x_read(XFD handle, long count, char *buf);
+long x_write(XFD handle, long count, char *buf);
+long x_seek(long offset, XFD handle, _WORD seekmode);
 
 /* Funkties voor het lezen van een directory */
 

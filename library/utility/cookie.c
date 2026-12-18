@@ -22,7 +22,9 @@
 
 
 #include <library.h>
+#ifndef TERADESK_PTOS
 #include <mint/ssystem.h>
+#endif
 
 #undef p_cookie
 #define p_cookie	( * (COOKIE **) 0x5A0L )
@@ -38,6 +40,9 @@
 
 bool find_cookie(long name, long *value)
 {
+#ifdef TERADESK_PTOS
+	return Getcookie(name, value) == C_FOUND;
+#else
 	COOKIE *cookie;
 	long cvalue = 0;
 
@@ -68,6 +73,7 @@ bool find_cookie(long name, long *value)
 	if (value)
 		*value = cvalue;
 	return TRUE;
+#endif
 }
 
 

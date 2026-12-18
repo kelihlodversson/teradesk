@@ -428,6 +428,11 @@ _WORD va_start_prg(const char *program, ApplType type, const char *cmdl)
 
 		dest_ap_id = appl_find(prgname);
 
+#ifdef TERADESK_PTOS
+		/* VA_START passes a pointer. Native GEM processes have private address spaces. */
+		if (dest_ap_id != ap_id)
+			return FALSE;
+#endif
 		if (dest_ap_id >= 0)
 		{
 			/* 

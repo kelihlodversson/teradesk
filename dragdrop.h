@@ -41,11 +41,11 @@
 #define DD_EXTSIZE	(DD_NUMEXTS * DD_EXTLEN)
 #endif
 
-_WORD ddcreate(_WORD dpid, _WORD spid, _WORD winid, _WORD msx, _WORD msy, _WORD kstate, char exts[] );
-_WORD ddstry(_WORD fd, const char *ext, const char *name, long size);
-void ddclose(_WORD fd);
-_WORD ddopen(_WORD ddnam, const char *preferext);
-_WORD ddrtry(_WORD fd, const char *name, const char *whichext, long *size);
-_WORD ddreply(_WORD fd, _WORD ack);
+XFD ddcreate(_WORD dpid, _WORD spid, _WORD winid, _WORD msx, _WORD msy, _WORD kstate, char exts[] );
+_WORD ddstry(XFD fd, const char *ext, const char *name, long size);
+void ddclose(XFD fd);
+XFD ddopen(_WORD ddnam, const char *preferext);
+_WORD ddrtry(XFD fd, const char *name, const char *whichext, long *size);
+_WORD ddreply(XFD fd, _WORD ack);
 
 #endif

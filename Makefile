@@ -108,3 +108,5 @@ clean::
 	$(RM) *.o library/utility/*.o library/xdialog/*.o $(PROGRAMS)
 
 include Makefile.dist
+
+include ptos/build.mk

@@ -23,8 +23,13 @@
 
 #include <library.h>
 #include <errno.h>
+#ifndef TERADESK_PTOS
 #include <signal.h>
+#else
+#include <mint/poll.h>
+#endif
 #include <xerror.h>
+#include "xfilesys.h"
 #include "dragdrop.h"
 
 #if _MINT_
@@ -68,14 +73,18 @@ static __mint_sighandler_t oldpipesig;
  * it doesn't correctly search through pipes .AA to .ZZ
  */
 
-_WORD ddcreate(_WORD dpid, _WORD spid, _WORD winid, _WORD msx, _WORD msy, _WORD kstate, char *exts)
+XFD ddcreate(_WORD dpid, _WORD spid, _WORD winid, _WORD msx, _WORD msy, _WORD kstate, char *exts)
 {
 #if _MINT_
 
-	long fds_mask;
+#ifdef TERADESK_PTOS
+	POLLFD pollfd;
+#else
+	unsigned long fds_mask;
+#endif
 	_WORD msg[8];		/* message buffer */
 	_WORD *mp = msg;	/* pointer to */
-	_WORD fd;			/* pipe handle */
+	XFD fd;			/* pipe handle */
 	char c = 0;
 
 	strcpy(pipename, "U:\\PIPE\\DRAGDROP.A@");
@@ -99,7 +108,7 @@ _WORD ddcreate(_WORD dpid, _WORD spid, _WORD winid, _WORD msx, _WORD msy, _WORD 
 
 		/* Mode 2 means "get EOF if nobody has pipe open for reading" */
 
-		fd = (_WORD) Fcreate(pipename, 0x02);
+		fd = (XFD) Fcreate(pipename, 0x02);
 	} while (fd == EACCES);
 
 	if (fd < 0)							/* fcreate error */
@@ -125,9 +134,15 @@ _WORD ddcreate(_WORD dpid, _WORD spid, _WORD winid, _WORD msx, _WORD msy, _WORD 
 
 	/* Now wait for a response */
 
-	fds_mask = 1L << fd;
-
-	if (Fselect(DD_TIMEOUT, &fds_mask, 0L, 0L) && fds_mask)	/* no timeout */
+#ifdef TERADESK_PTOS
+	pollfd.fd = fd;
+	pollfd.events = POLLIN;
+	pollfd.revents = 0;
+	if (Fpoll_time64(&pollfd, 1, DD_TIMEOUT) > 0 && (pollfd.revents & POLLIN))
+#else
+	fds_mask = fd < 32 ? 1UL << fd : 0;
+	if (fds_mask && Fselect(DD_TIMEOUT, &fds_mask, 0L, 0L) > 0 && fds_mask)
+#endif
 	{
 		/* Read the 1 byte response */
 
@@ -174,7 +189,7 @@ _WORD ddcreate(_WORD dpid, _WORD spid, _WORD winid, _WORD msx, _WORD msy, _WORD 
  * Returns:	 see above DD_...
  */
 
-_WORD ddstry(_WORD fd, const char *ext, const char *name, long size)
+_WORD ddstry(XFD fd, const char *ext, const char *name, long size)
 {
 #if _MINT_
 
@@ -214,7 +229,7 @@ _WORD ddstry(_WORD fd, const char *ext, const char *name, long size)
  * Close a drag & drop operation. If handle is -1, don't do anything.
  */
 
-void ddclose(_WORD fd)
+void ddclose(XFD fd)
 {
 	if (fd >= 0)
 	{
@@ -246,16 +261,16 @@ void ddclose(_WORD fd)
  * pipe.
  */
 
-_WORD ddopen(_WORD ddnam, const char *preferext)
+XFD ddopen(_WORD ddnam, const char *preferext)
 {
-	_WORD fd;
+	XFD fd;
 
 	char outbuf[DD_EXTSIZE + 1];
 
 	pipename[18] = ddnam & 0x00ff;
 	pipename[17] = (ddnam & 0xff00) >> 8;
 
-	fd = (_WORD) Fopen(pipename, 2);
+	fd = (XFD) Fopen(pipename, 2);
 
 	if (fd >= 0)
 	{
@@ -296,7 +311,7 @@ _WORD ddopen(_WORD ddnam, const char *preferext)
  * send a DD_NAK, DD_EXT, or DD_LEN reply with ddreply().
  */
 
-_WORD ddrtry(_WORD fd, const char *name, const char *whichext, long *size)
+_WORD ddrtry(XFD fd, const char *name, const char *whichext, long *size)
 {
 	_WORD hdrlen, i;
 	char buf[80];
@@ -349,7 +364,7 @@ _WORD ddrtry(_WORD fd, const char *name, const char *whichext, long *size)
  * in the latter case the file descriptor is closed
  */
 
-_WORD ddreply(_WORD fd, _WORD ack)
+_WORD ddreply(XFD fd, _WORD ack)
 {
 	char c = ack;
 

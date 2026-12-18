@@ -810,6 +810,7 @@ bool cmp_wildcard(const char *fname, const char *pat)
 }
 
 
+#ifndef TERADESK_PTOS
 static _WORD chdrv;
 
 struct drivearg { short d; short pad; };
@@ -915,6 +916,7 @@ static long _CDECL Newrwabs(struct rwabs_args args)
 }
 #endif
 
+#endif /* !TERADESK_PTOS */
 
 /*
  * Force media change on drive contained in path.
@@ -931,6 +933,10 @@ void force_mediach(const char *path)
 
 	drive = tolower(p) - 'a';
 
+#ifdef TERADESK_PTOS
+	if (Dlock(1, drive) == 0)
+		(void) Dlock(0, drive);
+#else
 #if _MINT_
 	if (mint)
 	{
@@ -968,6 +974,7 @@ void force_mediach(const char *path)
 
 		Super(stack);
 	}
+#endif /* !TERADESK_PTOS */
 }
 
 

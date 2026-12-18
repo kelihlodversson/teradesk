@@ -63,3 +63,4 @@ ahcc.cfg
 ahcc.buf
 .bindistdir
 .srcdistdir
+/build/

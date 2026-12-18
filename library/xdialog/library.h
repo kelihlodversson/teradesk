@@ -52,6 +52,10 @@ typedef _WORD _CDECL (*PARMBLKFUNC)(PARMBLK *pb);
 #define _LONG_PTR long
 #endif
 
+#ifdef TERADESK_PTOS
+#include "ptos/compat.h"
+#include <mint/cookie.h>
+#else
 #ifndef _AES_GLOBAL_defined
 #define _AES_GLOBAL_defined
 typedef union
@@ -81,6 +85,7 @@ typedef struct _aes_global {
 #define	_AESrscfile   (((AES_GLOBAL *)aes_global)->ap_ptree)
 #undef _AESrscmem
 #define	_AESrscmem    (((AES_GLOBAL *)aes_global)->ap_rscmem)
+#endif /* TERADESK_PTOS */
 #define bfobspec BFOBSPEC
 #include <mint/mintbind.h>
 #endif
@@ -131,7 +136,7 @@ typedef struct _aes_global {
  * It is of no use for anyone who doesn't have this hardware installed,
  * and therefore of no use on a Coldfire system.
  */
-#if defined(__COLDFIRE__) || defined(__mcoldfire__)
+#if defined(TERADESK_PTOS) || defined(__COLDFIRE__) || defined(__mcoldfire__)
 #define _OVSCAN 0
 #else
 #define _OVSCAN 1

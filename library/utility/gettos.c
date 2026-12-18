@@ -34,6 +34,10 @@
 
 _WORD get_tosversion(void)
 {
+#ifdef TERADESK_PTOS
+	long version = Ssystem(S_OSVERSION, 0L, 0L);
+	return version < 0 ? 0 : (_WORD) ((unsigned long) version >> 16);
+#else
 	void *stack;
 	_WORD version;
 
@@ -41,6 +45,7 @@ _WORD get_tosversion(void)
 	version = _sysbase->os_version;
 	Super(stack);
 	return version;
+#endif
 }
 
 

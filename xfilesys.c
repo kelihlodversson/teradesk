@@ -24,6 +24,10 @@
 #include <library.h>
 #include <xdialog.h>
 #include <mint/cookie.h>
+#ifdef TERADESK_PTOS
+#include <errno.h>
+#include <fs/xfs_time.h>
+#endif
 
 #include "resource.h"
 #include "desk.h"
@@ -727,7 +731,7 @@ _WORD x_fattrib(const char *file,		/* file name */
  * Get or set file date & time. A handle to the file must exist first 
  */
 
-_WORD x_datime(_DOSTIME *time, _WORD handle, _WORD wflag)
+_WORD x_datime(_DOSTIME *time, XFD handle, _WORD wflag)
 {
 	return xerror(Fdatime(time, handle, wflag));
 }
@@ -737,12 +741,12 @@ _WORD x_datime(_DOSTIME *time, _WORD handle, _WORD wflag)
  * Open a file 
  */
 
-_WORD x_open(const char *file, _WORD mode)
+XFD x_open(const char *file, _WORD mode)
 {
 	if (!flock)
 		mode &= O_ACCMODE;
 
-	return (_WORD) x_retresult(Fopen(file, mode));
+	return (XFD) x_retresult(Fopen(file, mode));
 }
 
 
@@ -750,23 +754,24 @@ _WORD x_open(const char *file, _WORD mode)
  * Create a new file with specified attributes and access rights
  */
 
-_WORD x_create(const char *file, XATTR *attr)
+XFD x_create(const char *file, XATTR *attr)
 {
-	_WORD error = (_WORD) x_retresult(Fcreate(file, (attr) ? attr->st_attr : 0));
+	XFD handle = (XFD) x_retresult(Fcreate(file, (attr) ? attr->st_attr : 0));
 
 #if _MINT_
-	if (mint && (error >= 0) && attr)
+	if (mint && handle >= 0 && attr)
 	{
-		_WORD handle = error;
+		_WORD error = x_fattrib(file, attr);
 
-		error = x_fattrib(file, attr);
-
-		if (error >= 0)
-			error = handle;
+		if (error < 0)
+		{
+			x_close(handle);
+			return error;
+		}
 	}
 #endif
 
-	return error;
+	return handle;
 }
 
 
@@ -774,7 +779,7 @@ _WORD x_create(const char *file, XATTR *attr)
  * Close an open file 
  */
 
-_WORD x_close(_WORD handle)
+_WORD x_close(XFD handle)
 {
 	return xerror(Fclose(handle));
 }
@@ -784,7 +789,7 @@ _WORD x_close(_WORD handle)
  * Read 'count' bytes from a file into 'buf' 
  */
 
-long x_read(_WORD handle, long count, char *buf)
+long x_read(XFD handle, long count, char *buf)
 {
 	return x_retresult(Fread(handle, count, buf));
 }
@@ -794,7 +799,7 @@ long x_read(_WORD handle, long count, char *buf)
  * Write 'count' bytes to a file from 'buf' 
  */
 
-long x_write(_WORD handle, long count, char *buf)
+long x_write(XFD handle, long count, char *buf)
 {
 	return x_retresult(Fwrite(handle, count, buf));
 }
@@ -804,7 +809,7 @@ long x_write(_WORD handle, long count, char *buf)
  * Position the file pointer at some offset from file beginning
  */
 
-long x_seek(long offset, _WORD handle, _WORD seekmode)
+long x_seek(long offset, XFD handle, _WORD seekmode)
 {
 	return x_retresult(Fseek(offset, handle, seekmode));
 }
@@ -983,6 +988,22 @@ XDIR *x_opendir(const char *path, _WORD *error)
 	return dir;
 }
 
+#ifdef TERADESK_PTOS
+/* GEMDOS reports MiNT file types; ptLibc exposes POSIX file types. */
+static _UWORD native_xattr_mode(_UWORD mode)
+{
+	_UWORD permissions = mode & ~S_IFMT;
+
+	switch (mode & S_IFMT)
+	{
+	case 0160000: return permissions | S_IFLNK;
+	case 0120000: return permissions | S_IFIFO;
+	case 0010000: return permissions | S_IFSOCK;
+	default: return mode;
+	}
+}
+#endif
+
 
 /* 
  * Read a directory entry. 
@@ -1014,8 +1035,16 @@ long x_xreaddir(XDIR *dir, char **buffer, size_t len, XATTR *attrib)
 		long error, rep;
 		const char *n;
 
-		if ((error = Dxreaddir((_WORD) len, dir->data.handle, fspec, attrib, &rep)) == 0)
+		error = Dxreaddir((_WORD) len, dir->data.handle, fspec, attrib, &rep);
+		if (error == 0)
+		{
+#ifdef TERADESK_PTOS
+			if (rep < 0)
+				return x_retresult(rep);
+			attrib->st_mode = native_xattr_mode(attrib->st_mode);
+#endif
 			*buffer = fspec + 4L;
+		}
 
 		/* By convention, names beginning with '.' are invisible in mint */
 
@@ -1108,6 +1137,49 @@ long x_closedir(XDIR *dir)
 	return error;
 }
 
+#ifdef TERADESK_PTOS
+static long native_xattr(_WORD flag, const char *path, XATTR *attr)
+{
+	ptos_stat64 info;
+	const char *name = fn_get_name(path);
+	long result = Fstat64(flag, path, &info);
+
+	if (result < 0)
+		return x_retresult(result);
+
+	if (info.size > LONG_MAX)
+		return -EOVERFLOW;
+
+	memset(attr, 0, sizeof(*attr));
+	attr->st_mode = native_xattr_mode(info.mode);
+	attr->st_ino = info.inode;
+	attr->st_dev = info.device;
+	attr->st_rdev = info.special_device;
+	attr->st_nlink = info.links;
+	attr->st_uid = info.uid;
+	attr->st_gid = info.gid;
+	attr->st_size = info.size;
+	attr->st_blksize = info.block_size;
+	attr->st_blocks = info.block_size >= 512 ? info.blocks / (info.block_size >> 9) : info.blocks;
+	if (info.modification.seconds)
+		xfs_dos_time(info.modification.seconds, 0, &dos_mdate(attr), &dos_mtime(attr));
+	if (info.access.seconds)
+		xfs_dos_time(info.access.seconds, 0, &dos_adate(attr), &dos_atime(attr));
+	if (info.change.seconds)
+		xfs_dos_time(info.change.seconds, 0, &dos_cdate(attr), &dos_ctime(attr));
+
+	if ((attr->st_mode & S_IFMT) != S_IFLNK && (result = Fattrib(path, 0, 0)) >= 0)
+		attr->st_attr = (_WORD) result;
+
+	if ((attr->st_mode & S_IFMT) == S_IFDIR)
+		attr->st_attr |= FA_DIR;
+	if (name[0] == '.' && name[1] != '.')
+		attr->st_attr |= FA_HIDDEN;
+
+	return 0;
+}
+#endif
+
 
 /* 
  * Read file atttributes (in the extended sense) 
@@ -1133,6 +1205,9 @@ long x_attr(_WORD flag, _WORD fs_type, const char *name, XATTR *xattr)
 
 	xattr->st_mode = 0;					/* clear any existing value, see below about Fxattr() */
 
+#ifdef TERADESK_PTOS
+	result = native_xattr(flag, name, xattr);
+#else
 #if _MINT_
 	if (mint && ((fs_type & FS_ANY) != 0))
 	{
@@ -1175,6 +1250,10 @@ long x_attr(_WORD flag, _WORD fs_type, const char *name, XATTR *xattr)
 
 		Fsetdta(olddta);
 	}
+#endif /* !TERADESK_PTOS */
+
+	if (result < 0)
+		return result;
 
 #if _MINT_
 	if ((fs_type & FS_UID) == 0)
@@ -1219,15 +1298,21 @@ long x_attr(_WORD flag, _WORD fs_type, const char *name, XATTR *xattr)
 long x_pflags(const char *filename)
 {
 	long result;
-	char buf[26];
-	_WORD fh = x_open(filename, O_RDONLY);
+	unsigned char buf[26];
+	XFD fh = x_open(filename, O_RDONLY);
 
 	if (fh >= 0)
 	{
-		if ((result = x_read(fh, 26L, buf)) == 26)
-			result = (*((long *) (&buf[22]))) & 0x00001037L;
-		else
+		result = x_read(fh, sizeof(buf), (char *) buf);
+		if (result >= 0 && result != sizeof(buf))
 			result = EIO;
+		if (result == sizeof(buf))
+		{
+			/* Atari PRG headers are big-endian. ELF files have no PRG flags. */
+			result = 0;
+			if (buf[0] == 0x60 && buf[1] == 0x1a)
+				result = (((long) buf[24] << 8) | buf[25]) & 0x1037L;
+		}
 
 		x_close(fh);
 		return result;

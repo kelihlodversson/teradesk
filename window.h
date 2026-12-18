@@ -112,11 +112,20 @@ typedef struct
 
 typedef struct
 {
-	unsigned int fulled : 1;		/* window fulled */
-	unsigned int iconified: 1;		/* window iconified */ 
-	unsigned int fullfull: 1;		/* window very much fulled (whole screen) */
-	unsigned int setmask: 1;		/* non-default filename mask */
-	unsigned int resvd: 12;			/* currently unused */ 
+#if defined(TERADESK_PTOS) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+	/* Keep the saved Atari configuration word identical on little-endian hosts. */
+	unsigned short resvd: 12;
+	unsigned short setmask: 1;
+	unsigned short fullfull: 1;
+	unsigned short iconified: 1;
+	unsigned short fulled: 1;
+#else
+	unsigned short fulled: 1;		/* window fulled */
+	unsigned short iconified: 1;		/* window iconified */
+	unsigned short fullfull: 1;		/* window very much fulled (whole screen) */
+	unsigned short setmask: 1;		/* non-default filename mask */
+	unsigned short resvd: 12;			/* currently unused */
+#endif
 } WDFLAGS;
 
 

@@ -20,6 +20,40 @@ Please note that the name  of this project is  'Tera Desktop' or 'TeraDesk',
 not 'Terra Desktop'.
 
 
+## Building for ptOS
+
+Native TeraDesk runs as `DESKTOP.PRG` on m68k, AArch32, and x86-64
+with the x32 application ABI. It uses the GEMlib bindings for ptOS,
+the shared libaes and libvdi, and ptLibc. The same Atari-format
+resources are used on all three targets.
+
+Build ptOS in a separate directory for each architecture with the
+matching SDK on `PATH`. Use `virt-m68k-desktop_defconfig`,
+`virt-arm-desktop_defconfig`, or `pc-x86_64-desktop_defconfig` for QEMU.
+Build the kernel, `emudesk.prg`, and `obj/ldso/runtime/GEMSYS` in that
+tree. Building EmuDesk also builds the ELF startup object and native
+GEMlib archive that TeraDesk uses.
+
+```sh
+make ptos PTOS_ARCH=m68k PTOS=/path/to/ptos-m68k
+make ptos PTOS_ARCH=arm  PTOS=/path/to/ptos-arm
+make ptos PTOS_ARCH=x32  PTOS=/path/to/ptos-x32
+```
+
+Copy `DESKTOP.PRG`, `desktop.rsc`, `icons.rsc`, and `cicons.rsc` from
+`build/ptos-<arch>/` to the root of the boot drive. Copy the matching
+`GEMSYS` tree from ptOS's `obj/ldso/runtime/` to the same drive. For
+TeraDesk to start at boot, keep the root free of `EMUDESK.PRG`, which
+ptOS searches for first. With `cicons.rsc` absent, TeraDesk loads
+`icons.rsc` for monochrome icons.
+
+Native ptOS uses private process address spaces. The port launches
+programs through libaes and opens associated documents by passing
+arguments at launch. Cross-process AV/FONT messages that use legacy
+pointers require transport support in ptOS. The display mode is selected by ptOS.
+
+The existing `make` target builds the classic Atari program.
+
 Package manifest:
 =================
 
