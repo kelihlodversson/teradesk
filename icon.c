@@ -2982,7 +2982,7 @@ _WORD dsk_defaultpatt(void)
 
 void dsk_default(void)
 {
-	_WORD x = 2;
+	_WORD x = 0;
 	_WORD y = 0;
 	_WORD ic;
 
@@ -2991,11 +2991,28 @@ void dsk_default(void)
 
 	/* Identify icons by name, not index;  use names from the rsc file. */
 
-	/* Two floppies in the first row */
+	/* Reserve a slot for each available floppy drive. */
 
 	ic = rsrc_icon_rscid(FLINAME, iname);
+#ifdef TERADESK_PTOS
+	{
+		long drives = drvmap();
+		_WORD drive;
+
+		for (drive = 0; drive < 2; drive++)
+		{
+			if (btst(drives, drive))
+			{
+				add_devicon(ITM_DRIVE, ic, iname, 'A' + drive, x, y);
+				incr_pos(&x, &y);
+			}
+		}
+	}
+#else
 	add_devicon(ITM_DRIVE, ic, iname, 'A', 0, 0);
 	add_devicon(ITM_DRIVE, ic, iname, 'B', 1, 0);
+	x = 2;
+#endif
 
 	/* Hard disks; continue after the floppies */
 
