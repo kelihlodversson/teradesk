@@ -102,6 +102,47 @@ static _WORD open_dialog(void)
 }
 
 
+/* Resolve an unqualified name from Open Item in the top directory window. */
+static char *open_typed_item(const char *name, char *buffer)
+{
+	const char *directory;
+	char *cwd = NULL;
+	char root[] = "A:\\";
+	_WORD error = 0;
+
+	if (!*name || strchr(name, ':'))
+		return x_fllink(name);
+
+	directory = wd_toppath();
+	if (!directory)
+	{
+		cwd = x_getpath(0, &error);
+		if (!cwd)
+		{
+			xform_error(error ? error : ENOMEM);
+			return NULL;
+		}
+		directory = cwd;
+	}
+
+	if (*name == '\\')
+	{
+		root[0] = directory[0];
+		directory = root;
+		name++;
+	}
+
+	error = make_path(buffer, directory, name);
+	free(cwd);
+	if (error)
+	{
+		xform_error(error);
+		return NULL;
+	}
+	return x_fllink(buffer);
+}
+
+
 /*
  * Open an item selected in a window or else explicitely specified.
  * If there is an explicit specification in "theitem", then "inw"
@@ -227,7 +268,7 @@ bool item_open(WINDOW *inw,				/* window in which the selection is made */
 
 				/* Find the real name of the item */
 
-				if ((realname = x_fllink(qline)) == NULL)
+				if ((realname = open_typed_item(qline, epath)) == NULL)
 				{
 					free(qline);
 					return FALSE;
