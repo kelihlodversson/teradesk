@@ -129,7 +129,7 @@ static bool icd_islink;
 bool noicons = FALSE;
 
 
-static void dsk_diskicons(_WORD *x, _WORD *y, _WORD ic, char *name);
+static void dsk_diskicons(_WORD *x, _WORD *y, _WORD ic, const char *name, bool default_labels);
 
 static void dsk_do_update(void);
 
@@ -1570,19 +1570,13 @@ _WORD rsrc_icon_rscid(_WORD id, char *name)
 }
 
 
-/*
- * Find disk volume label in order to insert it as icon label
- * if that is not specified. Don't do that for floppies, as most likely
- * they will not be in the drive. Beware that this may cause problems with
- * other ejectable disks too.
- * Note A:\ = drive 0, B:\ = drive 1, etc.
- */
+/* Keep the fallback caption if the fixed drive has no readable label. */
 
 static void icn_disklabel(_WORD drive, char *ilabel)
 {
 	INAME vlabel;
 
-	if (drive > 1 && *ilabel == 0 && x_getlabel(drive, vlabel) == 0)
+	if (x_drive_is_fixed(drive) && x_getlabel(drive, vlabel) == 0 && *vlabel)
 		strcpy(ilabel, vlabel);
 }
 
@@ -2115,11 +2109,12 @@ void dsk_insticon(WINDOW *w, _WORD n, _WORD *list)
 			{
 				if (*drvid < 'A')
 				{
-					dsk_diskicons(&x, &y, icon_no, iconlabel);
+					dsk_diskicons(&x, &y, icon_no, iconlabel, FALSE);
 					break;
 				}
 
-				icn_disklabel(*drvid - 'A', iconlabel);
+				if (!*iconlabel)
+					icn_disklabel(*drvid - 'A', iconlabel);
 			} else
 			{
 				*drvid = 0;
@@ -2903,13 +2898,12 @@ bool dsk_init(void)
 
 
 /*
- * Add missing disk icons A to Z. Icon and label are the same for all
- * disks (i.e. it is possible here that a floppy gets the hard-disk icon).
- * If icon name (label) is not specified, disk volume label is read
- * (except for A and B disks).
+ * Add missing disk icons A to Z. On a default desktop, prefer each fixed
+ * drive's volume label. When installing icons manually, use an entered
+ * caption if supplied.
  */
 
-static void dsk_diskicons(_WORD *x, _WORD *y, _WORD ic, char *iconname)
+static void dsk_diskicons(_WORD *x, _WORD *y, _WORD ic, const char *iconname, bool default_labels)
 {
 	ICON *icn;
 	long drives;
@@ -2942,14 +2936,12 @@ static void dsk_diskicons(_WORD *x, _WORD *y, _WORD ic, char *iconname)
 
 		if (!have && btst(drives, i))
 		{
-			/* If icon label is not specified, use disk volume labels */
-
 			_WORD icnind;
-
 			INAME thelabel;
 
-			strcpy(thelabel, iconname);	/* needed for more than one drive */
-			icn_disklabel(i, thelabel);
+			strcpy(thelabel, iconname);
+			if (default_labels || !*thelabel)
+				icn_disklabel(i, thelabel);
 
 			icnind = add_devicon(ITM_DRIVE, ic, thelabel, d, *x, *y);
 
@@ -2982,7 +2974,7 @@ _WORD dsk_defaultpatt(void)
 
 void dsk_default(void)
 {
-	_WORD x = 2;
+	_WORD x = 0;
 	_WORD y = 0;
 	_WORD ic;
 
@@ -2991,16 +2983,33 @@ void dsk_default(void)
 
 	/* Identify icons by name, not index;  use names from the rsc file. */
 
-	/* Two floppies in the first row */
+	/* Reserve a slot for each available floppy drive. */
 
 	ic = rsrc_icon_rscid(FLINAME, iname);
+#ifdef TERADESK_PTOS
+	{
+		long drives = drvmap();
+		_WORD drive;
+
+		for (drive = 0; drive < 2; drive++)
+		{
+			if (btst(drives, drive))
+			{
+				add_devicon(ITM_DRIVE, ic, iname, 'A' + drive, x, y);
+				incr_pos(&x, &y);
+			}
+		}
+	}
+#else
 	add_devicon(ITM_DRIVE, ic, iname, 'A', 0, 0);
 	add_devicon(ITM_DRIVE, ic, iname, 'B', 1, 0);
+	x = 2;
+#endif
 
 	/* Hard disks; continue after the floppies */
 
 	ic = rsrc_icon_rscid(HDINAME, iname);
-	dsk_diskicons(&x, &y, ic, iname);
+	dsk_diskicons(&x, &y, ic, iname, TRUE);
 
 	/* Printer and trashcan in the next two rows */
 

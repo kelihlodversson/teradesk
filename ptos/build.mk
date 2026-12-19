@@ -71,6 +71,8 @@ $(PTOS_OUTPUT)/%.o: %.c
 	$(PTOS_CC) $(PTOS_CFLAGS) $(INCLUDES) -I$(srcdir) $(PTOS_INCLUDES) \
 		-DTERADESK_PTOS -DAES_LEGACY_API -MMD -MP -c $< -o $@
 
+$(PTOS_OUTPUT)/xfilesys.o: $(PTOS_ROOT)/include/drive_abi.h
+
 $(PTOS_OUTPUT)/%.rsc: %.rsc
 	@mkdir -p $(@D)
 	cp $< $@

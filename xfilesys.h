@@ -187,6 +187,7 @@ char *x_fllink( const char *linkname );
 _WORD x_dfree(_DISKINFO *diskinfo, _WORD drive);
 _WORD x_getdrv(void);
 long x_setdrv(_WORD drive);
+bool x_drive_is_fixed(_WORD drive);
 _WORD x_getlabel(_WORD drive, char *label);
 _WORD x_putlabel(_WORD drive, char *label);
 
