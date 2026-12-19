@@ -26,6 +26,7 @@
 #include <mint/cookie.h>
 #ifdef TERADESK_PTOS
 #include <errno.h>
+#include <drive_abi.h>
 #include <fs/xfs_time.h>
 #endif
 
@@ -536,6 +537,43 @@ _WORD x_getdrv(void)
 long x_setdrv(_WORD drive)
 {
 	return Dsetdrv(drive);
+}
+
+
+/* Identify a fixed drive before attempting to read its volume label. */
+bool x_drive_is_fixed(_WORD drive)
+{
+	if (drive < 2 || drive > 'Z' - 'A')
+		return FALSE;
+
+#ifdef TERADESK_PTOS
+	return Ssystem(S_DRIVE_REMOVABLE, drive, 0) == 0;
+#else
+	/* XHDI takes packed words and pointers on the 68k stack. */
+	struct __attribute__((packed, aligned(2))) inqdev_args {
+		_WORD opcode, drive;
+		_UWORD *major, *minor;
+		void *start, *bpb;
+	};
+	struct __attribute__((packed, aligned(2))) inqtarget_args {
+		_WORD opcode;
+		_UWORD major, minor;
+		unsigned long *blocksize, *flags;
+		char *name;
+	};
+	typedef long __CDECL (*inqdev_fn)(struct inqdev_args);
+	typedef long __CDECL (*inqtarget_fn)(struct inqtarget_args);
+	long entry;
+	_UWORD major, minor;
+	unsigned long flags;
+
+	if (!find_cookie(C_XHDI, &entry) || !entry)
+		return FALSE;
+	if (((inqdev_fn)entry)((struct inqdev_args){ 7, drive, &major, &minor, NULL, NULL }) != 0)
+		return FALSE;
+	return ((inqtarget_fn)entry)((struct inqtarget_args){ 1, major, minor, NULL, &flags, NULL }) == 0
+		&& (flags & 0x02UL) == 0; /* XHDI removable-media flag */
+#endif
 }
 
 
